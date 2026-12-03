@@ -12,3 +12,6 @@ CONFIG_RISCV_PMP=n #not enabled in the codasip hardware
 
 CONFIG_MINIMAL_LIBC=y
 CONFIG_ARCH_STACKWALK=n
+
+#LEDS
+CONFIG_GPIO=y

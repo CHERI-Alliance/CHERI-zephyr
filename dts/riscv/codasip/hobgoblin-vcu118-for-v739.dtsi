@@ -67,5 +67,28 @@
 			/* CLIC Interrupt 2, priority 1, trigger 0. */
 			interrupts-extended = <&clic 2 1 0>;
 		};
+
+		gpio0: gpio@10300000 {
+			compatible = "xlnx,xps-gpio-1.00.a";
+			reg = <0x10300000 0x10000>;
+			#gpio-cells = <2>;
+			#interrupt-cells = <3>; /* Int#, IntLvl, Trigger */
+			#address-cells = <0>;
+			gpio-controller;
+			/* enable interrupts later for input switches */
+			/* interrupt-controller; */
+			/* interrupts-extended = <&plic 7>; */
+			xlnx,all-inputs = <0x0>;
+			xlnx,all-outputs = <0x0>;
+			xlnx,dout-default = <0x0>;
+			xlnx,gpio-width = <0x20>;
+			/*xlnx,interrupt-present = <0x1>;*/
+			xlnx,is-dual = <0x0>;
+			/* start up bit zero configured as output only*/
+			/* but software configures it later anyway so not sure if matters?*/
+			xlnx,tri-default = <0xfe>;
+			/* disabled by default so needs status ok later to use */
+			status= "disabled";
+		};
 	};
 };
