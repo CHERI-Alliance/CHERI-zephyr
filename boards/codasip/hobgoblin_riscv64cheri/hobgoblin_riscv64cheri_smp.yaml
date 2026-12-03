@@ -7,3 +7,4 @@ toolchain:
 ram: 262144
 supported:
   - uart
+  - gpio

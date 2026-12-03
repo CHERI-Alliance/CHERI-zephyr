@@ -46,13 +46,14 @@ set -e
 -v --short-build-path -O/tmp/twister-out
 
 #Hobgoblin platform build only
-./scripts/twister --runtime-artifact-cleanup --force-color --inline-logs \
+./scripts/twister --build-only --runtime-artifact-cleanup --force-color --inline-logs \
 -p hobgoblin_riscv32cheri \
 -p hobgoblin_riscv32cheri_zcheripurecap \
 -p hobgoblin_riscv64cheri \
 -p hobgoblin_riscv64cheri_zcheripurecap \
 -T samples/cheri/cheri-boards/hobgoblin/hobgoblin_uarts \
--v --short-build-path -O/tmp/twister-out \
+-T samples/basic/blinky \
+-v --short-build-path -O/tmp/twister-out
 
 #TESTS
 #without PMP enabled in zcheripurecap

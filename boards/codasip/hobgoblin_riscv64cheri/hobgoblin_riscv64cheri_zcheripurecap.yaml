@@ -6,3 +6,4 @@ toolchain:
   - llvm-cheri
 supported:
   - uart
+  - gpio
