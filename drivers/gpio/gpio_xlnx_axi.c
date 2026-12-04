@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2020 Henrik Brix Andersen <henrik@brixandersen.dk>
+ * Copyright (c) 2026 University of Birmingham, Modified to support CHERI
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -12,6 +13,13 @@
 #include <zephyr/sys/sys_io.h>
 
 #include <zephyr/drivers/gpio/gpio_utils.h>
+
+#ifdef __CHERI_PURE_CAPABILITY__
+#include <zephyr/arch/riscv/cheri/cheri_funcs.h>
+/* From list of registers in this driver*/
+/* 32 bit registers occupy 4 bytes so 4 bytes past 0x128 to 12b is 12c */
+#define GPIO_XLNX_AXI_MMAP_LENGTH 0x12c
+#endif
 
 /* AXI GPIO v2 register offsets (See Xilinx PG144 for details) */
 #define GPIO_DATA_OFFSET  0x0000
@@ -62,25 +70,60 @@ struct gpio_xlnx_axi_data {
 #endif
 };
 
+#ifdef __CHERI_PURE_CAPABILITY__
+static inline uintptr_t gpio_xlnx_axi_get_port(const struct device *dev)
+{
+	const struct gpio_xlnx_axi_config *config = dev->config;
+
+	/* Permissions set at higher layer */
+	return (uintptr_t)cheri_build_device_cap(
+		config->base,
+		GPIO_XLNX_AXI_MMAP_LENGTH);
+}
+#endif
+
 static inline uint32_t gpio_xlnx_axi_read_data(const struct device *dev)
 {
 	const struct gpio_xlnx_axi_config *config = dev->config;
 
+#ifdef __CHERI_PURE_CAPABILITY__
+	return sys_read32(gpio_xlnx_axi_get_port(dev) +
+			  (config->channel * GPIO2_OFFSET) +
+			  GPIO_DATA_OFFSET);
+#else
+
 	return sys_read32(config->base + (config->channel * GPIO2_OFFSET) + GPIO_DATA_OFFSET);
+
+#endif
 }
 
 static inline void gpio_xlnx_axi_write_data(const struct device *dev, uint32_t val)
 {
 	const struct gpio_xlnx_axi_config *config = dev->config;
 
+#ifdef __CHERI_PURE_CAPABILITY__
+	sys_write32(val,
+		    gpio_xlnx_axi_get_port(dev) +
+		    (config->channel * GPIO2_OFFSET) +
+		    GPIO_DATA_OFFSET);
+#else
+
 	sys_write32(val, config->base + (config->channel * GPIO2_OFFSET) + GPIO_DATA_OFFSET);
+#endif
 }
 
 static inline void gpio_xlnx_axi_write_tri(const struct device *dev, uint32_t val)
 {
 	const struct gpio_xlnx_axi_config *config = dev->config;
 
+#ifdef __CHERI_PURE_CAPABILITY__
+	sys_write32(val,
+		    gpio_xlnx_axi_get_port(dev) +
+		    (config->channel * GPIO2_OFFSET) +
+		    GPIO_TRI_OFFSET);
+#else
 	sys_write32(val, config->base + (config->channel * GPIO2_OFFSET) + GPIO_TRI_OFFSET);
+#endif
 }
 
 static int gpio_xlnx_axi_pin_configure(const struct device *dev, gpio_pin_t pin, gpio_flags_t flags)
@@ -240,15 +283,30 @@ static int gpio_xlnx_axi_pin_interrupt_configure(const struct device *dev, gpio_
 	/* if there's at least one pin interrupt enabled on the channel, enable the interrupts
 	 * for that entire channel without changing the other channel
 	 */
+#ifdef __CHERI_PURE_CAPABILITY__
+	enabled_interrupts =
+		sys_read32(gpio_xlnx_axi_get_port(dev) +
+			   IPIER_OFFSET);
+#else
 	enabled_interrupts = sys_read32(config->base + IPIER_OFFSET);
+#endif
 	if (data->rising_edge_interrupts || data->falling_edge_interrupts) {
 		if (!(enabled_interrupts & chan_mask)) {
 			/* Clear any pending interrupts and update last state before enabling
 			 * interrupt
 			 */
+#ifdef __CHERI_PURE_CAPABILITY__
+			if (sys_read32(gpio_xlnx_axi_get_port(dev) +
+				IPISR_OFFSET) & chan_mask) {
+				sys_write32(chan_mask,
+				gpio_xlnx_axi_get_port(dev) +
+				IPISR_OFFSET);
+			}
+#else
 			if (sys_read32(config->base + IPISR_OFFSET) & chan_mask) {
 				sys_write32(chan_mask, config->base + IPISR_OFFSET);
 			}
+#endif
 			data->previous_data_reading = gpio_xlnx_axi_read_data(dev);
 
 			enabled_interrupts |= chan_mask;
@@ -256,7 +314,13 @@ static int gpio_xlnx_axi_pin_interrupt_configure(const struct device *dev, gpio_
 	} else {
 		enabled_interrupts &= ~chan_mask;
 	}
+#ifdef __CHERI_PURE_CAPABILITY__
+	sys_write32(enabled_interrupts,
+			gpio_xlnx_axi_get_port(dev) +
+			IPIER_OFFSET);
+#else
 	sys_write32(enabled_interrupts, config->base + IPIER_OFFSET);
+#endif
 
 	irq_unlock(key);
 	return 0;
@@ -294,7 +358,12 @@ static uint32_t gpio_xlnx_axi_get_pending_int(const struct device *dev)
 	key = irq_lock();
 
 	/* make sure interrupt was for this channel */
+#ifdef __CHERI_PURE_CAPABILITY__
+	interrupt_flags = sys_read32(gpio_xlnx_axi_get_port(dev) +
+				IPISR_OFFSET);
+#else
 	interrupt_flags = sys_read32(config->base + IPISR_OFFSET);
+#endif
 
 	if (!(interrupt_flags & chan_mask)) {
 		irq_unlock(key);
@@ -302,7 +371,12 @@ static uint32_t gpio_xlnx_axi_get_pending_int(const struct device *dev)
 	}
 
 	/* clear pending interrupt for the whole channel */
+#ifdef __CHERI_PURE_CAPABILITY__
+	sys_write32(chan_mask, gpio_xlnx_axi_get_port(dev) +
+				IPISR_OFFSET);
+#else
 	sys_write32(chan_mask, config->base + IPISR_OFFSET);
+#endif
 
 	/* find which pins changed and also have an interrupt enabled */
 	current_data = gpio_xlnx_axi_read_data(dev);
@@ -352,6 +426,21 @@ static int gpio_xlnx_axi_init(const struct device *dev)
 		 * Need to perform the setup for both channels.
 		 * Disable all interrupts.
 		 */
+#ifdef __CHERI_PURE_CAPABILITY__
+	sys_write32(0x0,
+		    gpio_xlnx_axi_get_port(dev) +
+		    IPIER_OFFSET);
+
+	sys_write32(
+		sys_read32(gpio_xlnx_axi_get_port(dev) +
+			   IPISR_OFFSET),
+		gpio_xlnx_axi_get_port(dev) +
+		IPISR_OFFSET);
+
+	sys_write32(GIER_GIE,
+		    gpio_xlnx_axi_get_port(dev) +
+		    GIER_OFFSET);
+#else
 		sys_write32(0x0, config->base + IPIER_OFFSET);
 
 		/* Clear all pending interrupts */
@@ -359,6 +448,7 @@ static int gpio_xlnx_axi_init(const struct device *dev)
 
 		/* Enable global interrupts for this gpio device */
 		sys_write32(GIER_GIE, config->base + GIER_OFFSET);
+#endif
 
 		config->irq_config_func(dev);
 	}
