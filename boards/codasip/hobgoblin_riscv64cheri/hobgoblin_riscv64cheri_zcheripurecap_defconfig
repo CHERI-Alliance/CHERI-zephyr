@@ -24,3 +24,6 @@ CONFIG_RISCV_ISA_ZCHERIPURECAP_ABI=y
 #we need to build with hybrid, and the
 #boot code switches it to purecap
 CONFIG_RISCV_ISA_ZCHERIHYBRID=y
+
+#LEDS
+CONFIG_GPIO=y

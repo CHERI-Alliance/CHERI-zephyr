@@ -11,6 +11,8 @@
 /* ddr */
 #include <codasip/hobgoblin-vcu118-for-x730.dtsi>
 
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
 / {
 	model = "Codasip Hobgoblin2 VCU118 X730-MP4";
 	compatible = "codasip,hobgoblin2-vcu118";
@@ -19,8 +21,70 @@
 		zephyr,shell-uart = &uart0;
 		zephyr,sram = &ddr;
 	};
+
+	/* not needed when use DT_NODELABEL(ledx) macro */
+	/* needed for when use DT_ALIAS(ledx) macro */
+	/* so include anyway so we have it */
+	aliases {
+	led0 = &led0;
+	led1 = &led1;
+	led2 = &led2;
+	led3 = &led3;
+	led4 = &led4;
+	led5 = &led5;
+	led6 = &led6;
+	led7 = &led7;
+};
+
+	leds {
+		compatible = "gpio-leds";
+
+		led0: led_0 {
+			gpios = <&gpio0 0 GPIO_ACTIVE_HIGH>;
+			label = "Green LED 1";
+		};
+
+		led1: led_1 {
+			gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+			label = "Green LED 2";
+		};
+
+		led2: led_2 {
+			gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+			label = "Green LED 3";
+		};
+
+		led3: led_3 {
+			gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>;
+			label = "Green LED 4";
+		};
+
+		led4: led_4 {
+			gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>;
+			label = "Green LED 5";
+		};
+
+		led5: led_5 {
+			gpios = <&gpio0 5 GPIO_ACTIVE_HIGH>;
+			label = "Green LED 6";
+		};
+
+		led6: led_6 {
+			gpios = <&gpio0 6 GPIO_ACTIVE_HIGH>;
+			label = "Green LED 7";
+		};
+
+		led7: led_7 {
+			gpios = <&gpio0 7 GPIO_ACTIVE_HIGH>;
+			label = "Green LED 8";
+		};
+	};
 };
 
 &uart0 {
+	status = "okay";
+};
+
+&gpio0 {
 	status = "okay";
 };
