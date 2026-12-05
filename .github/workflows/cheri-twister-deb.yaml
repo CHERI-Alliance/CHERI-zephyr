@@ -16,7 +16,22 @@ on:
 
 jobs:
   cheri-twister:
-    name: Run CHERI Twister Offline Test
+    name: Run CHERI Twister Test (${{ matrix.name }})
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: codasip
+            llvm_path: /opt/cheri/llvm-cheri-codasip/build
+            qemu_path: /opt/cheri/qemu-codasip/build
+            script: twister_cheri_codasip.sh
+
+          - name: cheribuild
+            llvm_path: /opt/cheri/cheri/output/sdk
+            qemu_path: /opt/cheri/cheri/output/sdk/bin
+            script: twister_cheri_cheribuild.sh
+
     runs-on: ubuntu-24.04
     container:
       image: ghcr.io/zephyrproject-rtos/ci-repo-cache:latest
@@ -42,7 +57,7 @@ jobs:
       #     echo "${{ secrets.YAML_ACCESS }}" | gh auth login --with-token
       #     gh release download custom-llvm-debs-0.2 --repo cheri-zephyr-project/custom-debs --pattern '*.deb'
 
-      - name: Download Codasip DEBs (public release)
+      - name: Download CHERI toolchain DEBs (public release)
         run: |
           wget -qO- https://api.github.com/repos/cheri-zephyr-project/custom-debs/releases/latest \
           | grep browser_download_url | grep '\.deb"' | cut -d '"' -f 4 \
@@ -53,7 +68,7 @@ jobs:
         run: |
           git config --global --add safe.directory $ZEPHYR_PROJECT_DIR
 
-      - name: Install Codasip toolchain DEBs
+      - name: Install CHERI toolchain DEBs
         run: |
           sudo dpkg -i cheribuild_0.0.2_amd64.deb \
                        codasip-gdb_0.0.2_amd64.deb \
@@ -110,24 +125,13 @@ jobs:
           west zephyr-export
         shell: bash
 
-      - name: Run CHERI Codasip tests
+      - name: Run CHERI tests
         run: |
-          export LLVM_CHERI_TOOLCHAIN_PATH=/opt/cheri/llvm-cheri-codasip/build
-          export QEMU_BIN_PATH=/opt/cheri/qemu-codasip/build
+          export LLVM_CHERI_TOOLCHAIN_PATH=${{ matrix.llvm_path }}
+          export QEMU_BIN_PATH=${{ matrix.qemu_path }}
           export ZEPHYR_TOOLCHAIN_VARIANT=llvm-cheri
           . $ZEPHYR_PARENT_DIR/.venv/bin/activate
           cd $ZEPHYR_PROJECT_DIR
-          chmod +x ./scripts/cheri/ci/twister_cheri_codasip.sh
-          ./scripts/cheri/ci/twister_cheri_codasip.sh
-        shell: bash
-
-      - name: Run CHERI Cheribuild tests
-        run: |
-          export LLVM_CHERI_TOOLCHAIN_PATH=/opt/cheri/cheri/output/sdk
-          export QEMU_BIN_PATH=/opt/cheri/cheri/output/sdk/bin
-          export ZEPHYR_TOOLCHAIN_VARIANT=llvm-cheri
-          . $ZEPHYR_PARENT_DIR/.venv/bin/activate
-          cd $ZEPHYR_PROJECT_DIR
-          chmod +x ./scripts/cheri/ci/twister_cheri_cheribuild.sh
-          ./scripts/cheri/ci/twister_cheri_cheribuild.sh
+          chmod +x ./scripts/cheri/ci/${{ matrix.script }}
+          ./scripts/cheri/ci/${{ matrix.script }}
         shell: bash
