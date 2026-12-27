@@ -153,7 +153,14 @@ static uint8_t *fixed_data_alloc(struct net_buf *buf, size_t *size,
 
 	*size = pool->alloc->max_alloc_size;
 
+#ifdef __CHERI_PURE_CAPABILITY__
+	/* Give each buffer a capability over its own data area and not over
+	 * the whole pool, as k_mem_slab and the heap do for their blocks.
+	 */
+	return __builtin_cheri_bounds_set(fixed->data_pool + *size * net_buf_id(buf), *size);
+#else
 	return fixed->data_pool + *size * net_buf_id(buf);
+#endif /* __CHERI_PURE_CAPABILITY__ */
 }
 
 static void fixed_data_unref(struct net_buf *buf, uint8_t *data)
