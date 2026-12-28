@@ -409,6 +409,15 @@ union mpsc_pbuf_generic *mpsc_pbuf_alloc(struct mpsc_pbuf_buffer *buffer,
 		memset(item, 0, sizeof(int) * wlen);
 	}
 
+#ifdef __CHERI_PURE_CAPABILITY__
+	/* Give the caller a capability over the allocated packet and not
+	 * over the whole buffer.
+	 */
+	if (item) {
+		item = __builtin_cheri_bounds_set(item, sizeof(uint32_t) * wlen);
+	}
+#endif /* __CHERI_PURE_CAPABILITY__ */
+
 	return item;
 }
 
