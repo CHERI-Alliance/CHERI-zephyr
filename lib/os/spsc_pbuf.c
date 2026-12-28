@@ -193,7 +193,14 @@ int spsc_pbuf_alloc(struct spsc_pbuf *pb, uint16_t len, char **buf)
 	}
 
 	len = MIN(len, MAX(free_space - (int32_t)LEN_SZ, 0));
+#ifdef __CHERI_PURE_CAPABILITY__
+	/* Give the caller a capability over the allocated packet and not
+	 * over the whole buffer.
+	 */
+	*buf = __builtin_cheri_bounds_set(&data_loc[wr_idx + LEN_SZ], len);
+#else
 	*buf = &data_loc[wr_idx + LEN_SZ];
+#endif /* __CHERI_PURE_CAPABILITY__ */
 
 	return len;
 }
