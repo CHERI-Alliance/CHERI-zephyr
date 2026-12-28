@@ -22,7 +22,14 @@ uint32_t ring_buf_area_claim(struct ring_buf *buf, struct ring_buf_index *ring,
 	wrap_size = buf->size - head_offset;
 	size = MIN(size, wrap_size);
 
+#ifdef __CHERI_PURE_CAPABILITY__
+	/* Give the caller a capability over the claimed area and not over
+	 * the whole buffer.
+	 */
+	*data = __builtin_cheri_bounds_set(&buf->buffer[head_offset], size);
+#else
 	*data = &buf->buffer[head_offset];
+#endif /* __CHERI_PURE_CAPABILITY__ */
 	ring->head += size;
 
 	return size;
