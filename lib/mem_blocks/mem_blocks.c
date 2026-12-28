@@ -54,11 +54,17 @@ static void *alloc_blocks(sys_mem_blocks_t *mem_block, size_t num_blocks)
 	 * always be representable by CHERI. As long as the
 	 * backing buffer is aligned, we don't need to
 	 * round the length, we just need to set the bounds.
-	 * Here tighten bounds to exactly one block.
+	 * Here tighten bounds to exactly one block, or to all the
+	 * blocks of a contiguous request, whose length is a multiple
+	 * of the block size and may need rounding.
 	 */
-	size_t block_len = (size_t)1 << mem_block->info.blk_sz_shift;
+	size_t block_len = num_blocks << mem_block->info.blk_sz_shift;
 
-	blk = __builtin_cheri_bounds_set_exact(blk, block_len);
+	if (num_blocks == 1) {
+		blk = __builtin_cheri_bounds_set_exact(blk, block_len);
+	} else {
+		blk = __builtin_cheri_bounds_set(blk, block_len);
+	}
 
 #endif
 
