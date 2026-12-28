@@ -197,6 +197,47 @@ ZTEST(libc_common, test_memset)
 }
 
 /**
+ * @brief Test that memset writes every byte of a range and no other byte
+ *
+ * The ranges are up to 64 bytes long and start at two addresses three bytes
+ * apart, so that a word-wise implementation is covered with and without
+ * leading and trailing bytes.
+ *
+ */
+ZTEST(libc_common, test_memset_words)
+{
+	static const unsigned char fill[] = {0x00, 0xa5, 0xff};
+	static const size_t len[] = {1, 7, 8, 9, 15, 16, 17, 31, 32, 33, 64};
+	static unsigned char area[96];
+
+	for (size_t f = 0; f < ARRAY_SIZE(fill); f++) {
+		for (size_t off = 16; off <= 19; off += 3) {
+			for (size_t l = 0; l < ARRAY_SIZE(len); l++) {
+				volatile size_t n = len[l];
+
+				for (size_t i = 0; i < sizeof(area); i++) {
+					area[i] = (unsigned char)(i + 1);
+				}
+
+				memset(area + off, fill[f], n);
+
+				for (size_t i = 0; i < sizeof(area); i++) {
+					unsigned char want = (unsigned char)(i + 1);
+
+					if (i >= off && i < off + len[l]) {
+						want = fill[f];
+					}
+					zassert_equal(area[i], want,
+						      "memset 0x%02x, %zu bytes at offset %zu: "
+						      "byte %zu is 0x%02x",
+						      fill[f], len[l], off, i, area[i]);
+				}
+			}
+		}
+	}
+}
+
+/**
  * @brief Test string length function
  *
  * @see strlen(), strnlen().
