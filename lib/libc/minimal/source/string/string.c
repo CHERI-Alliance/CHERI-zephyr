@@ -473,6 +473,18 @@ void *memcpy(void *ZRESTRICT d, const void *ZRESTRICT s, size_t n)
 }
 #endif /* __CHERI_PURE_CAPABILITY__ */
 
+#ifdef __CHERI_PURE_CAPABILITY__
+/* when building for CHERI mem_word_t is a capability: only its
+ * address can hold the fill pattern, and the other bytes of each
+ * stored word would be zero. Fill with address-sized integers.
+ */
+typedef size_t memset_word_t;
+#define MEMSET_WORD_T_WIDTH __SIZE_WIDTH__
+#else
+typedef mem_word_t memset_word_t;
+#define MEMSET_WORD_T_WIDTH Z_MEM_WORD_T_WIDTH
+#endif /* __CHERI_PURE_CAPABILITY__ */
+
 /**
  *
  * @brief Set bytes in memory
@@ -488,7 +500,7 @@ void *memset(void *buf, int c, size_t n)
 	unsigned char c_byte = (unsigned char)c;
 
 #if !defined(CONFIG_MINIMAL_LIBC_OPTIMIZE_STRING_FOR_SIZE)
-	while (((uintptr_t)d_byte) & (sizeof(mem_word_t) - 1)) {
+	while (((uintptr_t)d_byte) & (sizeof(memset_word_t) - 1)) {
 		if (n == 0) {
 			return buf;
 		}
@@ -498,18 +510,18 @@ void *memset(void *buf, int c, size_t n)
 
 	/* do word-sized initialization as long as possible */
 
-	mem_word_t *d_word = (mem_word_t *)d_byte;
-	mem_word_t c_word = (mem_word_t)c_byte;
+	memset_word_t *d_word = (memset_word_t *)d_byte;
+	memset_word_t c_word = (memset_word_t)c_byte;
 
 	c_word |= c_word << 8;
 	c_word |= c_word << 16;
-#if Z_MEM_WORD_T_WIDTH > 32
+#if MEMSET_WORD_T_WIDTH > 32
 	c_word |= c_word << 32;
 #endif
 
-	while (n >= sizeof(mem_word_t)) {
+	while (n >= sizeof(memset_word_t)) {
 		*(d_word++) = c_word;
-		n -= sizeof(mem_word_t);
+		n -= sizeof(memset_word_t);
 	}
 
 	/* do byte-sized initialization until finished */
